@@ -1,0 +1,1905 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Визуализатор раскладки плитки</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #efe5d2;
+      --paper: rgba(255, 250, 241, 0.88);
+      --paper-strong: rgba(255, 249, 238, 0.96);
+      --ink: #1f1b18;
+      --muted: #6e6257;
+      --accent: #9b5b33;
+      --accent-soft: rgba(155, 91, 51, 0.14);
+      --line: rgba(32, 26, 22, 0.12);
+      --shadow: 0 18px 50px rgba(55, 35, 18, 0.18);
+      --tile: #e8dcc5;
+      --tile-alt: #dfd1b6;
+      --insert: #161616;
+      --grout: rgba(77, 61, 44, 0.38);
+      --grid: rgba(102, 84, 61, 0.11);
+      --grid-strong: rgba(102, 84, 61, 0.2);
+      --canvas-bg: #f8f1e4;
+      --ok: #355b45;
+      --danger: #922f2f;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(circle at top left, rgba(181, 126, 88, 0.22), transparent 34%),
+        radial-gradient(circle at right 20%, rgba(80, 62, 44, 0.16), transparent 28%),
+        linear-gradient(145deg, #eadcc4 0%, #f4ebdd 48%, #e8d9c1 100%);
+      color: var(--ink);
+      font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+    }
+
+    body {
+      padding: 20px;
+    }
+
+    .shell {
+      display: grid;
+      gap: 18px;
+      min-height: calc(100vh - 40px);
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding: 22px 24px;
+      border: 1px solid rgba(31, 27, 24, 0.08);
+      border-radius: 24px;
+      background: linear-gradient(155deg, rgba(255, 250, 241, 0.92), rgba(249, 242, 229, 0.76));
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+    }
+
+    .topbar h1 {
+      margin: 0 0 6px;
+      font: 700 2rem/1.05 "Iowan Old Style", "Palatino Linotype", serif;
+      letter-spacing: 0.02em;
+    }
+
+    .topbar p {
+      margin: 0;
+      max-width: 820px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .badge {
+      flex: none;
+      align-self: center;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(31, 27, 24, 0.9);
+      color: #fff8f0;
+      font-size: 0.92rem;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 18px;
+      min-height: 0;
+      flex: 1 1 auto;
+    }
+
+    .panel,
+    .workspace {
+      border: 1px solid rgba(31, 27, 24, 0.08);
+      border-radius: 24px;
+      background: linear-gradient(180deg, var(--paper-strong), var(--paper));
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+    }
+
+    .panel {
+      display: grid;
+      gap: 14px;
+      align-content: start;
+      padding: 18px;
+      overflow: auto;
+    }
+
+    .card {
+      padding: 16px;
+      border-radius: 18px;
+      border: 1px solid rgba(31, 27, 24, 0.07);
+      background: rgba(255, 250, 241, 0.72);
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font: 700 1.05rem/1.2 "Iowan Old Style", "Palatino Linotype", serif;
+      letter-spacing: 0.03em;
+    }
+
+    .controls {
+      display: grid;
+      gap: 10px;
+    }
+
+    .button-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      border: 1px solid rgba(31, 27, 24, 0.12);
+      border-radius: 14px;
+      padding: 11px 13px;
+      background: #fff7ee;
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      border-color: rgba(31, 27, 24, 0.24);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #1f1b18, #3c3027);
+      color: #fff7ef;
+    }
+
+    button.secondary {
+      background: linear-gradient(135deg, #f3eadc, #fffaf1);
+    }
+
+    button.active {
+      background: linear-gradient(135deg, rgba(155, 91, 51, 0.92), rgba(125, 68, 41, 0.95));
+      color: #fff7ef;
+      border-color: rgba(125, 68, 41, 0.55);
+    }
+
+    button.danger {
+      color: var(--danger);
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .field label,
+    .field .field-title {
+      font-size: 0.85rem;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+
+    input[type="number"],
+    input[type="range"] {
+      width: 100%;
+    }
+
+    input[type="number"] {
+      padding: 10px 12px;
+      border: 1px solid rgba(31, 27, 24, 0.12);
+      border-radius: 12px;
+      background: rgba(255, 252, 247, 0.95);
+      color: var(--ink);
+    }
+
+    input[type="range"] {
+      accent-color: var(--accent);
+      margin: 2px 0 0;
+    }
+
+    .pair {
+      display: grid;
+      grid-template-columns: 1fr 86px;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .summary {
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .summary strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .point-list {
+      display: grid;
+      gap: 8px;
+      max-height: 220px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .point-item {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(31, 27, 24, 0.08);
+      background: rgba(255, 252, 246, 0.9);
+      cursor: pointer;
+    }
+
+    .point-item.active {
+      border-color: rgba(155, 91, 51, 0.42);
+      background: rgba(155, 91, 51, 0.08);
+    }
+
+    .point-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 38px;
+      height: 30px;
+      border-radius: 999px;
+      background: rgba(31, 27, 24, 0.08);
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .point-coords {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .point-dist {
+      color: var(--ink);
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto;
+      min-height: 720px;
+      overflow: hidden;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      min-height: 0;
+      padding: 16px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      min-height: 620px;
+      display: block;
+      border-radius: 20px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.22), transparent 35%),
+        linear-gradient(180deg, #fdf6eb, var(--canvas-bg));
+      touch-action: none;
+    }
+
+    .statusbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 18px 16px;
+      border-top: 1px solid rgba(31, 27, 24, 0.08);
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .hint-list {
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.94rem;
+      line-height: 1.45;
+    }
+
+    .hint-list strong {
+      color: var(--ink);
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 34px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(31, 27, 24, 0.08);
+      color: var(--ink);
+      font-size: 0.9rem;
+    }
+
+    @media (max-width: 1180px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      .workspace {
+        min-height: 640px;
+      }
+    }
+
+    @media (max-width: 760px) {
+      body {
+        padding: 12px;
+      }
+
+      .topbar {
+        padding: 18px;
+      }
+
+      .topbar h1 {
+        font-size: 1.65rem;
+      }
+
+      .badge {
+        display: none;
+      }
+
+      .button-row,
+      .field-grid {
+        grid-template-columns: 1fr;
+      }
+
+      canvas {
+        min-height: 440px;
+      }
+
+      .statusbar {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div>
+        <h1>Раскладка плитки по контуру комнаты</h1>
+        <p>
+          Нарисуйте комнату по точкам, в сантиметрах. Контур можно сделать неправильной формы,
+          затем подвигать вершины и сместить узор пола. Внутри комнаты рисуется раскладка
+          «восьмигранник + чёрные ромбовидные вставки».
+        </p>
+      </div>
+      <div class="badge">HTML5 · один файл · без сборки</div>
+    </header>
+
+    <div class="app">
+      <aside class="panel">
+        <section class="card">
+          <h2>Контур комнаты</h2>
+          <div class="controls">
+            <div class="button-row">
+              <button id="newContourBtn" class="primary">Новый контур</button>
+              <button id="closeContourBtn" class="secondary">Замкнуть</button>
+            </div>
+            <div class="button-row">
+              <button id="sampleRoomBtn" class="secondary">Неправильная комната</button>
+              <button id="rectangleRoomBtn" class="secondary">Прямоугольник</button>
+            </div>
+            <div class="button-row">
+              <button id="editModeBtn" class="active">Редактировать точки</button>
+              <button id="patternModeBtn">Сдвигать узор</button>
+            </div>
+            <div class="button-row">
+              <button id="fitViewBtn" class="secondary">Подогнать вид</button>
+              <button id="undoBtn" class="secondary">Отменить точку</button>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label for="gridStepInput">Шаг сетки, см</label>
+                <input id="gridStepInput" type="number" min="1" max="100" step="1" value="5">
+              </div>
+              <div class="field">
+                <label for="zoomInput">Приближение</label>
+                <input id="zoomInput" type="range" min="0.6" max="5.2" step="0.1" value="2.4">
+              </div>
+            </div>
+            <div id="roomSummary" class="summary"></div>
+            <div class="button-row">
+              <button id="exportPngBtn" class="secondary">Экспорт PNG</button>
+              <button id="exportJsonBtn" class="secondary">Экспорт JSON</button>
+            </div>
+            <button id="importJsonBtn" class="secondary">Импорт JSON</button>
+            <input id="importJsonInput" type="file" accept=".json,application/json" hidden>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Параметры узора</h2>
+          <div class="controls">
+            <div class="field-grid">
+              <div class="field">
+                <label for="moduleInput">Шаг модуля, см</label>
+                <input id="moduleInput" type="number" min="8" max="120" step="1" value="24">
+              </div>
+              <div class="field">
+                <label for="cutInput">Размер вставки, см</label>
+                <input id="cutInput" type="number" min="2" max="40" step="0.5" value="7">
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="borderWidthInput">Чёрный порожек по контуру, см</label>
+              <input id="borderWidthInput" type="number" min="0" max="80" step="1" value="10">
+            </div>
+
+            <div class="field">
+              <div class="field-title">Смещение узора по X, см</div>
+              <div class="pair">
+                <input id="offsetXRange" type="range" min="-500" max="500" step="1" value="0">
+                <input id="offsetXInput" type="number" min="-500" max="500" step="1" value="0">
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-title">Смещение узора по Y, см</div>
+              <div class="pair">
+                <input id="offsetYRange" type="range" min="-500" max="500" step="1" value="0">
+                <input id="offsetYInput" type="number" min="-500" max="500" step="1" value="0">
+              </div>
+            </div>
+
+            <div class="pill">В режиме «Сдвигать узор» тяните рисунок прямо мышью</div>
+            <div class="muted">Если поставить для порожка `0`, он отключается.</div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Текущая вершина</h2>
+          <div class="controls">
+            <div class="field-grid">
+              <div class="field">
+                <label for="pointXInput">X, см</label>
+                <input id="pointXInput" type="number" step="0.1" value="0">
+              </div>
+              <div class="field">
+                <label for="pointYInput">Y, см</label>
+                <input id="pointYInput" type="number" step="0.1" value="0">
+              </div>
+            </div>
+            <div class="button-row">
+              <button id="insertPointBtn" class="secondary">Вставить середину</button>
+              <button id="deletePointBtn" class="danger">Удалить точку</button>
+            </div>
+            <div id="selectionMeta" class="summary"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Вершины контура</h2>
+          <div id="pointList" class="point-list"></div>
+        </section>
+
+        <section class="card">
+          <h2>Как работать</h2>
+          <div class="hint-list">
+            <div><strong>Новый контур:</strong> нажимайте на поле, чтобы ставить вершины по сетке в сантиметрах.</div>
+            <div><strong>Замыкание:</strong> кнопка «Замкнуть», клавиша <code>Enter</code> или клик по первой точке.</div>
+            <div><strong>Редактирование:</strong> тяните вершины мышью, а с зажатой <code>Alt/Option</code> двигайте их плавно, без шагов сетки.</div>
+            <div><strong>Смещение узора:</strong> включите режим сдвига и тяните узор влево-вправо или вверх-вниз.</div>
+            <div><strong>Автосохранение:</strong> форма комнаты и все настройки теперь сохраняются в кэше браузера.</div>
+            <div><strong>Проект:</strong> можно сохранить настройки и геометрию в JSON, а потом загрузить их обратно через импорт.</div>
+          </div>
+        </section>
+      </aside>
+
+      <main class="workspace">
+        <div class="canvas-wrap">
+          <canvas id="planCanvas"></canvas>
+        </div>
+        <div class="statusbar">
+          <div id="statusText">Подготовка холста…</div>
+          <div id="pointerText">x: 0 см · y: 0 см</div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("planCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const els = {
+        statusText: document.getElementById("statusText"),
+        pointerText: document.getElementById("pointerText"),
+        roomSummary: document.getElementById("roomSummary"),
+        selectionMeta: document.getElementById("selectionMeta"),
+        pointList: document.getElementById("pointList"),
+        exportPngBtn: document.getElementById("exportPngBtn"),
+        exportJsonBtn: document.getElementById("exportJsonBtn"),
+        importJsonBtn: document.getElementById("importJsonBtn"),
+        importJsonInput: document.getElementById("importJsonInput"),
+        newContourBtn: document.getElementById("newContourBtn"),
+        closeContourBtn: document.getElementById("closeContourBtn"),
+        sampleRoomBtn: document.getElementById("sampleRoomBtn"),
+        rectangleRoomBtn: document.getElementById("rectangleRoomBtn"),
+        editModeBtn: document.getElementById("editModeBtn"),
+        patternModeBtn: document.getElementById("patternModeBtn"),
+        fitViewBtn: document.getElementById("fitViewBtn"),
+        undoBtn: document.getElementById("undoBtn"),
+        gridStepInput: document.getElementById("gridStepInput"),
+        zoomInput: document.getElementById("zoomInput"),
+        moduleInput: document.getElementById("moduleInput"),
+        cutInput: document.getElementById("cutInput"),
+        borderWidthInput: document.getElementById("borderWidthInput"),
+        offsetXRange: document.getElementById("offsetXRange"),
+        offsetXInput: document.getElementById("offsetXInput"),
+        offsetYRange: document.getElementById("offsetYRange"),
+        offsetYInput: document.getElementById("offsetYInput"),
+        pointXInput: document.getElementById("pointXInput"),
+        pointYInput: document.getElementById("pointYInput"),
+        insertPointBtn: document.getElementById("insertPointBtn"),
+        deletePointBtn: document.getElementById("deletePointBtn")
+      };
+
+      const SAMPLE_ROOM = [
+        { x: 40, y: 40 },
+        { x: 325, y: 40 },
+        { x: 360, y: 118 },
+        { x: 278, y: 220 },
+        { x: 118, y: 248 },
+        { x: 40, y: 182 }
+      ];
+
+      const RECT_ROOM = [
+        { x: 40, y: 40 },
+        { x: 360, y: 40 },
+        { x: 360, y: 240 },
+        { x: 40, y: 240 }
+      ];
+
+      const STORAGE_KEY = "tile-room-visualizer:v2";
+
+      const state = {
+        points: clonePoints(SAMPLE_ROOM),
+        closed: true,
+        selectedPoint: 0,
+        hoverPoint: -1,
+        hoverSegment: -1,
+        interactionMode: "edit",
+        gridStepCm: 5,
+        scale: 2.4,
+        centerX: 190,
+        centerY: 145,
+        pointer: {
+          x: 0,
+          y: 0,
+          worldX: 0,
+          worldY: 0,
+          inside: false
+        },
+        drag: {
+          kind: null,
+          pointerId: null,
+          pointIndex: -1,
+          startWorld: null,
+          startOffsetX: 0,
+          startOffsetY: 0
+        },
+        pattern: {
+          moduleCm: 24,
+          cutCm: 7,
+          borderWidthCm: 10,
+          offsetX: 0,
+          offsetY: 0
+        }
+      };
+
+      let saveTimerId = 0;
+
+      function clonePoints(points) {
+        return points.map((point) => ({ x: point.x, y: point.y }));
+      }
+
+      function round(value, digits = 1) {
+        const factor = 10 ** digits;
+        return Math.round(value * factor) / factor;
+      }
+
+      function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+      }
+
+      function toFiniteNumber(value, fallback) {
+        const number = Number(value);
+        return Number.isFinite(number) ? number : fallback;
+      }
+
+      function formatCm(value, digits = 0) {
+        return `${round(value, digits).toLocaleString("ru-RU")} см`;
+      }
+
+      function formatNumberSmart(value) {
+        const digits = Math.abs(value - round(value, 0)) < 0.05 ? 0 : 1;
+        return round(value, digits).toLocaleString("ru-RU", {
+          minimumFractionDigits: digits,
+          maximumFractionDigits: digits
+        });
+      }
+
+      function formatCoord(value) {
+        return `${formatNumberSmart(value)} см`;
+      }
+
+      function formatM2(areaCm2) {
+        return `${round(areaCm2 / 10000, 2).toLocaleString("ru-RU")} м²`;
+      }
+
+      function distance(a, b) {
+        return Math.hypot(b.x - a.x, b.y - a.y);
+      }
+
+      function polygonArea(points) {
+        let area = 0;
+        for (let i = 0; i < points.length; i += 1) {
+          const current = points[i];
+          const next = points[(i + 1) % points.length];
+          area += current.x * next.y - next.x * current.y;
+        }
+        return Math.abs(area) / 2;
+      }
+
+      function polygonPerimeter(points) {
+        let perimeter = 0;
+        for (let i = 0; i < points.length; i += 1) {
+          perimeter += distance(points[i], points[(i + 1) % points.length]);
+        }
+        return perimeter;
+      }
+
+      function getBounds(points) {
+        if (!points.length) {
+          return { minX: 0, minY: 0, maxX: 360, maxY: 240, width: 360, height: 240 };
+        }
+        const xs = points.map((point) => point.x);
+        const ys = points.map((point) => point.y);
+        const minX = Math.min(...xs);
+        const maxX = Math.max(...xs);
+        const minY = Math.min(...ys);
+        const maxY = Math.max(...ys);
+        return {
+          minX,
+          minY,
+          maxX,
+          maxY,
+          width: maxX - minX,
+          height: maxY - minY
+        };
+      }
+
+      function snapValue(value) {
+        const step = Math.max(1, state.gridStepCm);
+        return Math.round(value / step) * step;
+      }
+
+      function snapPoint(point) {
+        return {
+          x: snapValue(point.x),
+          y: snapValue(point.y)
+        };
+      }
+
+      function regularCut(moduleCm) {
+        return round(moduleCm / (2 + Math.SQRT2), 1);
+      }
+
+      function buildFilenameStamp(date = new Date()) {
+        const pad = (value) => String(value).padStart(2, "0");
+        return [
+          date.getFullYear(),
+          pad(date.getMonth() + 1),
+          pad(date.getDate())
+        ].join("-") + "_" + [
+          pad(date.getHours()),
+          pad(date.getMinutes()),
+          pad(date.getSeconds())
+        ].join("-");
+      }
+
+      function normalizePattern() {
+        state.pattern.moduleCm = clamp(Number(state.pattern.moduleCm) || 24, 8, 120);
+        state.pattern.cutCm = clamp(Number(state.pattern.cutCm) || regularCut(state.pattern.moduleCm), 2, state.pattern.moduleCm * 0.45);
+        state.pattern.borderWidthCm = clamp(Number(state.pattern.borderWidthCm) || 0, 0, 80);
+      }
+
+      function getSerializableState() {
+        normalizePattern();
+        return {
+          points: clonePoints(state.points),
+          closed: state.closed,
+          selectedPoint: state.selectedPoint,
+          interactionMode: state.interactionMode,
+          gridStepCm: state.gridStepCm,
+          scale: state.scale,
+          centerX: state.centerX,
+          centerY: state.centerY,
+          pattern: {
+            moduleCm: state.pattern.moduleCm,
+            cutCm: state.pattern.cutCm,
+            borderWidthCm: state.pattern.borderWidthCm,
+            offsetX: state.pattern.offsetX,
+            offsetY: state.pattern.offsetY
+          }
+        };
+      }
+
+      function getPlanSummary() {
+        const summary = {
+          pointCount: state.points.length,
+          closed: state.closed,
+          gridStepCm: state.gridStepCm
+        };
+
+        if (state.closed && state.points.length >= 3) {
+          const bounds = getBounds(state.points);
+          const area = polygonArea(state.points);
+          const perimeter = polygonPerimeter(state.points);
+          summary.areaCm2 = round(area, 2);
+          summary.areaM2 = round(area / 10000, 2);
+          summary.perimeterCm = round(perimeter, 1);
+          summary.widthCm = round(bounds.width, 1);
+          summary.heightCm = round(bounds.height, 1);
+        }
+
+        return summary;
+      }
+
+      function downloadBlob(filename, blob) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      }
+
+      function exportPlanAsJson() {
+        const payload = {
+          app: "tile-room-visualizer",
+          version: 3,
+          exportedAt: new Date().toISOString(),
+          summary: getPlanSummary(),
+          state: getSerializableState()
+        };
+
+        downloadBlob(
+          `tile-plan_${buildFilenameStamp()}.json`,
+          new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" })
+        );
+      }
+
+      function exportPlanAsPng() {
+        render({ includeHandles: false, includeCrosshair: false });
+        const filename = `tile-plan_${buildFilenameStamp()}.png`;
+
+        if (typeof canvas.toBlob === "function") {
+          canvas.toBlob((blob) => {
+            render();
+            if (!blob) {
+              return;
+            }
+            downloadBlob(filename, blob);
+          }, "image/png");
+          return;
+        }
+
+        const link = document.createElement("a");
+        link.href = canvas.toDataURL("image/png");
+        link.download = filename;
+        link.click();
+        render();
+      }
+
+      function saveStateToStorage() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(getSerializableState()));
+        } catch (error) {
+          console.warn("Не удалось сохранить состояние визуализатора:", error);
+        }
+      }
+
+      function scheduleStateSave() {
+        window.clearTimeout(saveTimerId);
+        saveTimerId = window.setTimeout(() => {
+          saveStateToStorage();
+        }, 80);
+      }
+
+      function applyProjectState(projectData) {
+        const saved =
+          projectData && typeof projectData === "object" && projectData.state && typeof projectData.state === "object"
+            ? projectData.state
+            : projectData;
+
+        if (!saved || typeof saved !== "object") {
+          throw new Error("Некорректный формат проекта");
+        }
+
+        const hasSavedView =
+          Number.isFinite(Number(saved.scale)) &&
+          Number.isFinite(Number(saved.centerX)) &&
+          Number.isFinite(Number(saved.centerY));
+
+        const savedPoints = Array.isArray(saved.points)
+          ? saved.points
+              .slice(0, 240)
+              .map((point) => ({
+                x: clamp(toFiniteNumber(point?.x, 0), -5000, 5000),
+                y: clamp(toFiniteNumber(point?.y, 0), -5000, 5000)
+              }))
+          : [];
+
+        state.points = savedPoints;
+        state.closed = Boolean(saved.closed) && savedPoints.length >= 3;
+        state.selectedPoint =
+          savedPoints.length > 0
+            ? clamp(Math.round(toFiniteNumber(saved.selectedPoint, 0)), 0, savedPoints.length - 1)
+            : -1;
+        state.interactionMode =
+          saved.interactionMode === "pattern" && state.closed ? "pattern" : "edit";
+        state.gridStepCm = clamp(toFiniteNumber(saved.gridStepCm, 5), 1, 100);
+        state.scale = clamp(toFiniteNumber(saved.scale, 2.4), 0.6, 5.2);
+        state.centerX = toFiniteNumber(saved.centerX, 190);
+        state.centerY = toFiniteNumber(saved.centerY, 145);
+        state.pattern.moduleCm = toFiniteNumber(saved.pattern?.moduleCm, 24);
+        state.pattern.cutCm = toFiniteNumber(saved.pattern?.cutCm, regularCut(state.pattern.moduleCm));
+        state.pattern.borderWidthCm = toFiniteNumber(saved.pattern?.borderWidthCm, 10);
+        state.pattern.offsetX = clamp(toFiniteNumber(saved.pattern?.offsetX, 0), -500, 500);
+        state.pattern.offsetY = clamp(toFiniteNumber(saved.pattern?.offsetY, 0), -500, 500);
+        normalizePattern();
+
+        if (!hasSavedView && state.points.length > 0) {
+          fitView();
+        }
+
+        return true;
+      }
+
+      async function importProjectFromFile(file) {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        applyProjectState(parsed);
+        refreshUi();
+        render();
+        saveStateToStorage();
+      }
+
+      function restoreStateFromStorage() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            return false;
+          }
+
+          return applyProjectState(JSON.parse(raw));
+        } catch (error) {
+          console.warn("Не удалось восстановить сохранённое состояние:", error);
+          return false;
+        }
+      }
+
+      function worldToScreen(point) {
+        return {
+          x: (point.x - state.centerX) * state.scale + canvas.clientWidth / 2,
+          y: (point.y - state.centerY) * state.scale + canvas.clientHeight / 2
+        };
+      }
+
+      function screenToWorld(screenX, screenY) {
+        return {
+          x: (screenX - canvas.clientWidth / 2) / state.scale + state.centerX,
+          y: (screenY - canvas.clientHeight / 2) / state.scale + state.centerY
+        };
+      }
+
+      function pointInPolygon(point, polygon) {
+        let inside = false;
+        for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+          const xi = polygon[i].x;
+          const yi = polygon[i].y;
+          const xj = polygon[j].x;
+          const yj = polygon[j].y;
+          const intersect =
+            yi > point.y !== yj > point.y &&
+            point.x < ((xj - xi) * (point.y - yi)) / (yj - yi || 1e-9) + xi;
+          if (intersect) {
+            inside = !inside;
+          }
+        }
+        return inside;
+      }
+
+      function drawRoundedRect(x, y, width, height, radius) {
+        const r = Math.min(radius, width / 2, height / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + width - r, y);
+        ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+        ctx.lineTo(x + width, y + height - r);
+        ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+        ctx.lineTo(x + r, y + height);
+        ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+      }
+
+      function getCanvasPosition(event) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: event.clientX - rect.left,
+          y: event.clientY - rect.top
+        };
+      }
+
+      function updatePointer(position) {
+        state.pointer.x = position.x;
+        state.pointer.y = position.y;
+        const world = screenToWorld(position.x, position.y);
+        state.pointer.worldX = world.x;
+        state.pointer.worldY = world.y;
+      }
+
+      function beginPathFromPoints(points, close = true) {
+        if (!points.length) {
+          return;
+        }
+        const first = worldToScreen(points[0]);
+        ctx.beginPath();
+        ctx.moveTo(first.x, first.y);
+        for (let i = 1; i < points.length; i += 1) {
+          const point = worldToScreen(points[i]);
+          ctx.lineTo(point.x, point.y);
+        }
+        if (close && points.length > 2) {
+          ctx.closePath();
+        }
+      }
+
+      function drawGrid() {
+        const topLeft = screenToWorld(0, 0);
+        const bottomRight = screenToWorld(canvas.clientWidth, canvas.clientHeight);
+        const step = Math.max(1, state.gridStepCm);
+        const majorStep = step * 5;
+        const startX = Math.floor(topLeft.x / step) * step;
+        const endX = Math.ceil(bottomRight.x / step) * step;
+        const startY = Math.floor(topLeft.y / step) * step;
+        const endY = Math.ceil(bottomRight.y / step) * step;
+
+        ctx.save();
+        ctx.lineWidth = 1;
+        for (let x = startX; x <= endX; x += step) {
+          const screen = worldToScreen({ x, y: 0 }).x;
+          ctx.strokeStyle = x % majorStep === 0 ? "var(--grid-strong)" : "var(--grid)";
+          ctx.strokeStyle = x % majorStep === 0 ? "rgba(102, 84, 61, 0.2)" : "rgba(102, 84, 61, 0.11)";
+          ctx.beginPath();
+          ctx.moveTo(screen, 0);
+          ctx.lineTo(screen, canvas.clientHeight);
+          ctx.stroke();
+        }
+        for (let y = startY; y <= endY; y += step) {
+          const screen = worldToScreen({ x: 0, y }).y;
+          ctx.strokeStyle = y % majorStep === 0 ? "rgba(102, 84, 61, 0.2)" : "rgba(102, 84, 61, 0.11)";
+          ctx.beginPath();
+          ctx.moveTo(0, screen);
+          ctx.lineTo(canvas.clientWidth, screen);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function buildOctagonCell(originX, originY, moduleCm, cutCm) {
+        return [
+          { x: originX + cutCm, y: originY },
+          { x: originX + moduleCm - cutCm, y: originY },
+          { x: originX + moduleCm, y: originY + cutCm },
+          { x: originX + moduleCm, y: originY + moduleCm - cutCm },
+          { x: originX + moduleCm - cutCm, y: originY + moduleCm },
+          { x: originX + cutCm, y: originY + moduleCm },
+          { x: originX, y: originY + moduleCm - cutCm },
+          { x: originX, y: originY + cutCm }
+        ];
+      }
+
+      function drawWorldPolygon(points, fillStyle, strokeStyle, lineWidth = 1.2) {
+        beginPathFromPoints(points, true);
+        if (fillStyle) {
+          ctx.fillStyle = fillStyle;
+          ctx.fill();
+        }
+        if (strokeStyle) {
+          ctx.strokeStyle = strokeStyle;
+          ctx.lineWidth = lineWidth;
+          ctx.stroke();
+        }
+      }
+
+      function drawPattern(bounds) {
+        normalizePattern();
+        const moduleCm = state.pattern.moduleCm;
+        const cutCm = state.pattern.cutCm;
+        const offsetX = state.pattern.offsetX;
+        const offsetY = state.pattern.offsetY;
+        const startCol = Math.floor((bounds.minX - offsetX) / moduleCm) - 3;
+        const endCol = Math.ceil((bounds.maxX - offsetX) / moduleCm) + 3;
+        const startRow = Math.floor((bounds.minY - offsetY) / moduleCm) - 3;
+        const endRow = Math.ceil((bounds.maxY - offsetY) / moduleCm) + 3;
+
+        ctx.save();
+        const fill = ctx.createLinearGradient(0, 0, canvas.clientWidth, canvas.clientHeight);
+        fill.addColorStop(0, "#efe1c8");
+        fill.addColorStop(1, "#dccdb1");
+        ctx.fillStyle = fill;
+        ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+
+        for (let row = startRow; row <= endRow; row += 1) {
+          for (let col = startCol; col <= endCol; col += 1) {
+            const originX = offsetX + col * moduleCm;
+            const originY = offsetY + row * moduleCm;
+            const octagon = buildOctagonCell(originX, originY, moduleCm, cutCm);
+            const tileFill = (row + col) % 2 === 0 ? "#e9ddc6" : "#e1d3b9";
+            drawWorldPolygon(octagon, tileFill, "rgba(89, 69, 47, 0.22)", 1.2);
+          }
+        }
+
+        for (let row = startRow; row <= endRow + 1; row += 1) {
+          for (let col = startCol; col <= endCol + 1; col += 1) {
+            const cx = offsetX + col * moduleCm;
+            const cy = offsetY + row * moduleCm;
+            const diamond = [
+              { x: cx, y: cy - cutCm },
+              { x: cx + cutCm, y: cy },
+              { x: cx, y: cy + cutCm },
+              { x: cx - cutCm, y: cy }
+            ];
+            drawWorldPolygon(diamond, "#161616", "rgba(255,255,255,0.12)", 0.8);
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawBorderThreshold() {
+        const widthCm = state.pattern.borderWidthCm;
+        if (widthCm <= 0 || !state.closed || state.points.length < 3) {
+          return;
+        }
+
+        ctx.save();
+        beginPathFromPoints(state.points, true);
+        ctx.strokeStyle = "#111111";
+        ctx.lineWidth = widthCm * state.scale * 2;
+        ctx.lineJoin = "miter";
+        ctx.miterLimit = 10;
+        ctx.lineCap = "butt";
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawRoom() {
+        if (state.points.length < 2) {
+          return;
+        }
+
+        if (state.closed && state.points.length >= 3) {
+          const bounds = getBounds(state.points);
+          ctx.save();
+          beginPathFromPoints(state.points, true);
+          ctx.clip();
+          drawPattern(bounds);
+          drawBorderThreshold();
+          ctx.restore();
+        }
+
+        ctx.save();
+        beginPathFromPoints(state.points, state.closed);
+        ctx.strokeStyle = "#151515";
+        ctx.lineWidth = 3;
+        ctx.setLineDash(state.closed ? [] : [10, 8]);
+        ctx.stroke();
+        ctx.restore();
+
+        if (!state.closed && state.points.length && state.pointer.inside) {
+          const lastPoint = worldToScreen(state.points[state.points.length - 1]);
+          const pointer = { x: state.pointer.x, y: state.pointer.y };
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(lastPoint.x, lastPoint.y);
+          ctx.lineTo(pointer.x, pointer.y);
+          ctx.strokeStyle = "rgba(31, 27, 24, 0.45)";
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([8, 8]);
+          ctx.stroke();
+
+          if (state.points.length >= 3) {
+            const first = worldToScreen(state.points[0]);
+            ctx.beginPath();
+            ctx.moveTo(pointer.x, pointer.y);
+            ctx.lineTo(first.x, first.y);
+            ctx.strokeStyle = "rgba(53, 91, 69, 0.38)";
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawSegmentLabels() {
+        if (!state.closed || state.points.length < 3) {
+          return;
+        }
+        ctx.save();
+        ctx.font = '600 12px "Avenir Next", "Segoe UI", sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        for (let i = 0; i < state.points.length; i += 1) {
+          const current = state.points[i];
+          const next = state.points[(i + 1) % state.points.length];
+          const midpoint = worldToScreen({
+            x: (current.x + next.x) / 2,
+            y: (current.y + next.y) / 2
+          });
+          const label = `${round(distance(current, next), 0)} см`;
+          const paddingX = 12;
+          const width = ctx.measureText(label).width + paddingX * 2;
+          const height = 24;
+
+          ctx.save();
+          drawRoundedRect(midpoint.x - width / 2, midpoint.y - height / 2, width, height, 12);
+          ctx.fillStyle = "rgba(255, 250, 240, 0.92)";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(31, 27, 24, 0.12)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.fillStyle = "#2e2723";
+          ctx.fillText(label, midpoint.x, midpoint.y + 0.5);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      function drawHandles() {
+        for (let i = 0; i < state.points.length; i += 1) {
+          const point = worldToScreen(state.points[i]);
+          const isSelected = i === state.selectedPoint;
+          const isHover = i === state.hoverPoint;
+          const radius = isSelected ? 8.5 : isHover ? 7.5 : 6.5;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, radius + 2, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 250, 241, 0.94)";
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+          ctx.fillStyle = isSelected ? "#9b5b33" : "#111111";
+          ctx.fill();
+
+          if (!state.closed && i === 0 && state.points.length >= 3) {
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, radius + 8, 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(53, 91, 69, 0.5)";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawCrosshair() {
+        if (!state.pointer.inside) {
+          return;
+        }
+        ctx.save();
+        ctx.strokeStyle = "rgba(31, 27, 24, 0.16)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([6, 10]);
+        ctx.beginPath();
+        ctx.moveTo(state.pointer.x, 0);
+        ctx.lineTo(state.pointer.x, canvas.clientHeight);
+        ctx.moveTo(0, state.pointer.y);
+        ctx.lineTo(canvas.clientWidth, state.pointer.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function getHoverPointIndex(position) {
+        let bestIndex = -1;
+        let bestDistance = 14;
+        for (let i = 0; i < state.points.length; i += 1) {
+          const screen = worldToScreen(state.points[i]);
+          const currentDistance = Math.hypot(screen.x - position.x, screen.y - position.y);
+          if (currentDistance < bestDistance) {
+            bestIndex = i;
+            bestDistance = currentDistance;
+          }
+        }
+        return bestIndex;
+      }
+
+      function getClosestSegment(position) {
+        if (state.points.length < 2 || !state.closed) {
+          return { index: -1, projection: null, distance: Infinity };
+        }
+
+        let best = { index: -1, projection: null, distance: Infinity };
+        for (let i = 0; i < state.points.length; i += 1) {
+          const a = worldToScreen(state.points[i]);
+          const b = worldToScreen(state.points[(i + 1) % state.points.length]);
+          const abx = b.x - a.x;
+          const aby = b.y - a.y;
+          const lengthSquared = abx * abx + aby * aby || 1;
+          const t = clamp(((position.x - a.x) * abx + (position.y - a.y) * aby) / lengthSquared, 0, 1);
+          const projection = { x: a.x + abx * t, y: a.y + aby * t };
+          const currentDistance = Math.hypot(position.x - projection.x, position.y - projection.y);
+
+          if (currentDistance < best.distance) {
+            best = { index: i, projection, distance: currentDistance };
+          }
+        }
+        return best;
+      }
+
+      function updateHoverState(position) {
+        state.hoverPoint = getHoverPointIndex(position);
+        const closestSegment = getClosestSegment(position);
+        state.hoverSegment = state.hoverPoint === -1 && closestSegment.distance < 10 ? closestSegment.index : -1;
+      }
+
+      function fitView() {
+        const bounds = getBounds(state.points.length ? state.points : SAMPLE_ROOM);
+        const paddedWidth = Math.max(bounds.width + 120, 260);
+        const paddedHeight = Math.max(bounds.height + 120, 200);
+        state.centerX = bounds.minX + bounds.width / 2;
+        state.centerY = bounds.minY + bounds.height / 2;
+        state.scale = clamp(
+          Math.min(
+            (canvas.clientWidth - 90) / paddedWidth,
+            (canvas.clientHeight - 90) / paddedHeight
+          ),
+          0.6,
+          5.2
+        );
+        els.zoomInput.value = String(round(state.scale, 1));
+      }
+
+      function setClosed(value) {
+        state.closed = value;
+        if (value) {
+          state.interactionMode = "edit";
+        }
+        refreshUi();
+        render();
+      }
+
+      function setSampleRoom() {
+        state.points = clonePoints(SAMPLE_ROOM);
+        state.closed = true;
+        state.selectedPoint = 0;
+        state.interactionMode = "edit";
+        fitView();
+        refreshUi();
+        render();
+      }
+
+      function setRectangleRoom() {
+        state.points = clonePoints(RECT_ROOM);
+        state.closed = true;
+        state.selectedPoint = 0;
+        state.interactionMode = "edit";
+        fitView();
+        refreshUi();
+        render();
+      }
+
+      function startNewContour() {
+        state.points = [];
+        state.closed = false;
+        state.selectedPoint = -1;
+        state.hoverPoint = -1;
+        state.hoverSegment = -1;
+        state.interactionMode = "edit";
+        state.centerX = 180;
+        state.centerY = 135;
+        state.scale = 2.4;
+        els.zoomInput.value = String(state.scale);
+        refreshUi();
+        render();
+      }
+
+      function closeContour() {
+        if (state.points.length < 3) {
+          return;
+        }
+        state.closed = true;
+        state.interactionMode = "edit";
+        if (state.selectedPoint < 0) {
+          state.selectedPoint = 0;
+        }
+        fitView();
+        refreshUi();
+        render();
+      }
+
+      function selectPoint(index) {
+        state.selectedPoint = index;
+        refreshUi();
+        render();
+      }
+
+      function removeSelectedPoint() {
+        if (state.selectedPoint < 0 || state.points.length === 0) {
+          return;
+        }
+        if (state.closed && state.points.length <= 3) {
+          return;
+        }
+        if (!state.closed && state.points.length <= 1) {
+          state.points = [];
+          state.selectedPoint = -1;
+          refreshUi();
+          render();
+          return;
+        }
+
+        state.points.splice(state.selectedPoint, 1);
+        if (state.points.length === 0) {
+          state.selectedPoint = -1;
+        } else {
+          state.selectedPoint = clamp(state.selectedPoint, 0, state.points.length - 1);
+        }
+        refreshUi();
+        render();
+      }
+
+      function insertMidpointAfterSelected() {
+        if (state.selectedPoint < 0 || state.points.length < 2) {
+          return;
+        }
+
+        const current = state.points[state.selectedPoint];
+        const nextIndex = state.closed
+          ? (state.selectedPoint + 1) % state.points.length
+          : state.selectedPoint + 1;
+
+        if (nextIndex >= state.points.length) {
+          return;
+        }
+
+        const next = state.points[nextIndex];
+        const midpoint = {
+          x: round((current.x + next.x) / 2, 0),
+          y: round((current.y + next.y) / 2, 0)
+        };
+        state.points.splice(state.selectedPoint + 1, 0, midpoint);
+        state.selectedPoint += 1;
+        refreshUi();
+        render();
+      }
+
+      function insertPointOnSegment(segmentIndex, position) {
+        const point = snapPoint(screenToWorld(position.x, position.y));
+        state.points.splice(segmentIndex + 1, 0, point);
+        state.selectedPoint = segmentIndex + 1;
+        refreshUi();
+        render();
+      }
+
+      function syncOffsetInputs() {
+        els.offsetXRange.value = String(round(state.pattern.offsetX, 0));
+        els.offsetXInput.value = String(round(state.pattern.offsetX, 0));
+        els.offsetYRange.value = String(round(state.pattern.offsetY, 0));
+        els.offsetYInput.value = String(round(state.pattern.offsetY, 0));
+      }
+
+      function syncSelectedPointInputs() {
+        const hasSelection = state.selectedPoint >= 0 && state.selectedPoint < state.points.length;
+        els.pointXInput.disabled = !hasSelection;
+        els.pointYInput.disabled = !hasSelection;
+        els.insertPointBtn.disabled = !hasSelection;
+        els.deletePointBtn.disabled = !hasSelection || (state.closed && state.points.length <= 3);
+
+        if (!hasSelection) {
+          els.pointXInput.value = "";
+          els.pointYInput.value = "";
+          return;
+        }
+
+        const point = state.points[state.selectedPoint];
+        els.pointXInput.value = String(round(point.x, 1));
+        els.pointYInput.value = String(round(point.y, 1));
+      }
+
+      function updateModeButtons() {
+        els.editModeBtn.classList.toggle("active", state.interactionMode === "edit");
+        els.patternModeBtn.classList.toggle("active", state.interactionMode === "pattern");
+        els.closeContourBtn.disabled = state.closed || state.points.length < 3;
+        els.undoBtn.disabled = state.closed || state.points.length === 0;
+      }
+
+      function renderPointList() {
+        if (!state.points.length) {
+          els.pointList.innerHTML = '<div class="muted">Контур пуст. Нажмите «Новый контур» и начните ставить точки.</div>';
+          return;
+        }
+
+        els.pointList.innerHTML = state.points
+          .map((point, index) => {
+            const activeClass = index === state.selectedPoint ? "point-item active" : "point-item";
+            const nextIndex = index === state.points.length - 1 ? 0 : index + 1;
+            const next = state.points[nextIndex];
+            const segmentLength =
+              state.closed || index < state.points.length - 1
+                ? `${round(distance(point, next), 0)} см`
+                : "—";
+            return `
+              <button class="${activeClass}" data-point-index="${index}">
+                <span class="point-chip">P${index + 1}</span>
+                <span class="point-coords">${formatNumberSmart(point.x)} / ${formatNumberSmart(point.y)}</span>
+                <span class="point-dist">${segmentLength}</span>
+              </button>
+            `;
+          })
+          .join("");
+      }
+
+      function updateSummaries() {
+        if (state.closed && state.points.length >= 3) {
+          const bounds = getBounds(state.points);
+          const area = polygonArea(state.points);
+          const perimeter = polygonPerimeter(state.points);
+          els.roomSummary.innerHTML = `
+            <div><strong>Площадь:</strong> ${formatM2(area)}</div>
+            <div><strong>Периметр:</strong> ${formatCm(perimeter, 0)}</div>
+            <div><strong>Габариты:</strong> ${formatCm(bounds.width, 0)} × ${formatCm(bounds.height, 0)}</div>
+          `;
+        } else if (state.points.length >= 2) {
+          const draftLength = state.points.reduce((sum, point, index) => {
+            if (index === 0) {
+              return 0;
+            }
+            return sum + distance(state.points[index - 1], point);
+          }, 0);
+          els.roomSummary.innerHTML = `
+            <div><strong>Контур открыт.</strong> Точек: ${state.points.length}</div>
+            <div><strong>Черновая длина:</strong> ${formatCm(draftLength, 0)}</div>
+            <div><strong>Сетка:</strong> ${formatCm(state.gridStepCm, 0)}</div>
+          `;
+        } else {
+          els.roomSummary.innerHTML = `
+            <div><strong>Контур пуст.</strong> Начните новый контур и ставьте вершины кликом.</div>
+          `;
+        }
+
+        if (state.selectedPoint >= 0 && state.selectedPoint < state.points.length) {
+          const point = state.points[state.selectedPoint];
+          let after = "—";
+          if (state.closed || state.selectedPoint < state.points.length - 1) {
+            const next = state.points[(state.selectedPoint + 1) % state.points.length];
+            after = formatCm(distance(point, next), 0);
+          }
+          els.selectionMeta.innerHTML = `
+            <div><strong>P${state.selectedPoint + 1}</strong> · x ${formatCoord(point.x)} · y ${formatCoord(point.y)}</div>
+            <div><strong>Следующее ребро:</strong> ${after}</div>
+          `;
+        } else {
+          els.selectionMeta.innerHTML = `<div><strong>Точка не выбрана.</strong> Кликните по вершине или выберите её из списка.</div>`;
+        }
+      }
+
+      function refreshUi() {
+        normalizePattern();
+        els.gridStepInput.value = String(state.gridStepCm);
+        els.moduleInput.value = String(round(state.pattern.moduleCm, 1));
+        els.cutInput.value = String(round(state.pattern.cutCm, 1));
+        els.borderWidthInput.value = String(round(state.pattern.borderWidthCm, 0));
+        els.zoomInput.value = String(round(state.scale, 1));
+        syncOffsetInputs();
+        syncSelectedPointInputs();
+        updateModeButtons();
+        renderPointList();
+        updateSummaries();
+        scheduleStateSave();
+      }
+
+      function updateStatus() {
+        if (!state.closed) {
+          els.statusText.textContent =
+            state.points.length < 3
+              ? "Построение контура: добавьте минимум 3 точки."
+              : "Построение контура: клик по первой точке, Enter или кнопка «Замкнуть» завершат форму.";
+        } else if (state.interactionMode === "pattern") {
+          els.statusText.textContent = "Режим сдвига узора: тяните раскладку внутри контура.";
+        } else if (state.hoverSegment >= 0) {
+          els.statusText.textContent = "Двойной клик по ребру вставит новую вершину.";
+        } else {
+          els.statusText.textContent = "Режим редактирования: тяните точки или поправьте координаты вручную. Alt/Option отключает шаг сетки при перетаскивании.";
+        }
+        els.pointerText.textContent = `x: ${formatCoord(state.pointer.worldX)} · y: ${formatCoord(state.pointer.worldY)}`;
+      }
+
+      function updateCursor() {
+        if (!state.closed) {
+          canvas.style.cursor = "crosshair";
+          return;
+        }
+        if (state.drag.kind === "pattern") {
+          canvas.style.cursor = "grabbing";
+          return;
+        }
+        if (state.interactionMode === "pattern" && pointInPolygon({ x: state.pointer.worldX, y: state.pointer.worldY }, state.points)) {
+          canvas.style.cursor = "grab";
+          return;
+        }
+        if (state.drag.kind === "point" || state.hoverPoint >= 0) {
+          canvas.style.cursor = "grab";
+          return;
+        }
+        if (state.hoverSegment >= 0) {
+          canvas.style.cursor = "copy";
+          return;
+        }
+        canvas.style.cursor = "default";
+      }
+
+      function render(options = {}) {
+        const {
+          includeHandles = true,
+          includeCrosshair = true
+        } = options;
+        const dpr = window.devicePixelRatio || 1;
+        const width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+        const height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+
+        drawGrid();
+        drawRoom();
+        drawSegmentLabels();
+        if (includeCrosshair) {
+          drawCrosshair();
+        }
+        if (includeHandles) {
+          drawHandles();
+        }
+        updateStatus();
+        updateCursor();
+      }
+
+      function handlePointerDown(event) {
+        const position = getCanvasPosition(event);
+        state.pointer.inside = true;
+        updatePointer(position);
+        updateHoverState(position);
+
+        if (!state.closed) {
+          if (state.points.length >= 3 && state.hoverPoint === 0) {
+            closeContour();
+            return;
+          }
+          const point = snapPoint(screenToWorld(position.x, position.y));
+          state.points.push(point);
+          state.selectedPoint = state.points.length - 1;
+          refreshUi();
+          render();
+          return;
+        }
+
+        if (state.interactionMode === "pattern" && pointInPolygon({ x: state.pointer.worldX, y: state.pointer.worldY }, state.points)) {
+          state.drag.kind = "pattern";
+          state.drag.pointerId = event.pointerId;
+          state.drag.startWorld = { x: state.pointer.worldX, y: state.pointer.worldY };
+          state.drag.startOffsetX = state.pattern.offsetX;
+          state.drag.startOffsetY = state.pattern.offsetY;
+          canvas.setPointerCapture(event.pointerId);
+          render();
+          return;
+        }
+
+        if (state.interactionMode === "edit" && state.hoverPoint >= 0) {
+          state.drag.kind = "point";
+          state.drag.pointerId = event.pointerId;
+          state.drag.pointIndex = state.hoverPoint;
+          state.selectedPoint = state.hoverPoint;
+          canvas.setPointerCapture(event.pointerId);
+          refreshUi();
+          render();
+          return;
+        }
+
+        if (state.hoverPoint >= 0) {
+          state.selectedPoint = state.hoverPoint;
+          refreshUi();
+          render();
+          return;
+        }
+
+        render();
+      }
+
+      function handlePointerMove(event) {
+        const position = getCanvasPosition(event);
+        state.pointer.inside = true;
+        updatePointer(position);
+
+        if (state.drag.kind === "point") {
+          const world = screenToWorld(position.x, position.y);
+          state.points[state.drag.pointIndex] = event.altKey
+            ? { x: round(world.x, 1), y: round(world.y, 1) }
+            : snapPoint(world);
+          state.selectedPoint = state.drag.pointIndex;
+          syncSelectedPointInputs();
+          updateSummaries();
+          render();
+          return;
+        }
+
+        if (state.drag.kind === "pattern") {
+          const world = screenToWorld(position.x, position.y);
+          state.pattern.offsetX = round(state.drag.startOffsetX + (world.x - state.drag.startWorld.x), 0);
+          state.pattern.offsetY = round(state.drag.startOffsetY + (world.y - state.drag.startWorld.y), 0);
+          syncOffsetInputs();
+          render();
+          return;
+        }
+
+        updateHoverState(position);
+        render();
+      }
+
+      function handlePointerUp(event) {
+        if (state.drag.kind && state.drag.pointerId === event.pointerId) {
+          state.drag.kind = null;
+          state.drag.pointerId = null;
+          state.drag.pointIndex = -1;
+          state.drag.startWorld = null;
+          refreshUi();
+          render();
+        }
+      }
+
+      function handleDoubleClick(event) {
+        if (!state.closed || state.interactionMode !== "edit") {
+          return;
+        }
+        const position = getCanvasPosition(event);
+        updatePointer(position);
+        updateHoverState(position);
+        if (state.hoverPoint >= 0) {
+          return;
+        }
+        const closestSegment = getClosestSegment(position);
+        if (closestSegment.index >= 0 && closestSegment.distance < 10) {
+          insertPointOnSegment(closestSegment.index, position);
+        }
+      }
+
+      function applySelectedPointInputs() {
+        if (state.selectedPoint < 0 || state.selectedPoint >= state.points.length) {
+          return;
+        }
+        const point = state.points[state.selectedPoint];
+        point.x = Number(els.pointXInput.value) || 0;
+        point.y = Number(els.pointYInput.value) || 0;
+        updateSummaries();
+        renderPointList();
+        scheduleStateSave();
+        render();
+      }
+
+      function bindEvents() {
+        window.addEventListener("resize", () => {
+          render();
+        });
+
+        window.addEventListener("beforeunload", saveStateToStorage);
+
+        canvas.addEventListener("pointerdown", handlePointerDown);
+        canvas.addEventListener("pointermove", handlePointerMove);
+        canvas.addEventListener("pointerup", handlePointerUp);
+        canvas.addEventListener("pointercancel", handlePointerUp);
+        canvas.addEventListener("dblclick", handleDoubleClick);
+        canvas.addEventListener("pointerleave", () => {
+          state.pointer.inside = false;
+          state.hoverPoint = -1;
+          state.hoverSegment = -1;
+          render();
+        });
+
+        els.newContourBtn.addEventListener("click", startNewContour);
+        els.closeContourBtn.addEventListener("click", closeContour);
+        els.sampleRoomBtn.addEventListener("click", setSampleRoom);
+        els.rectangleRoomBtn.addEventListener("click", setRectangleRoom);
+        els.fitViewBtn.addEventListener("click", () => {
+          fitView();
+          refreshUi();
+          render();
+        });
+
+        els.editModeBtn.addEventListener("click", () => {
+          state.interactionMode = "edit";
+          refreshUi();
+          render();
+        });
+
+        els.patternModeBtn.addEventListener("click", () => {
+          if (!state.closed) {
+            return;
+          }
+          state.interactionMode = "pattern";
+          refreshUi();
+          render();
+        });
+
+        els.undoBtn.addEventListener("click", () => {
+          if (state.closed || !state.points.length) {
+            return;
+          }
+          state.points.pop();
+          state.selectedPoint = state.points.length - 1;
+          refreshUi();
+          render();
+        });
+
+        els.gridStepInput.addEventListener("input", () => {
+          state.gridStepCm = clamp(Number(els.gridStepInput.value) || 5, 1, 100);
+          refreshUi();
+          render();
+        });
+
+        els.zoomInput.addEventListener("input", () => {
+          state.scale = clamp(Number(els.zoomInput.value) || 2.4, 0.6, 5.2);
+          scheduleStateSave();
+          render();
+        });
+
+        els.moduleInput.addEventListener("input", () => {
+          state.pattern.moduleCm = Number(els.moduleInput.value) || 24;
+          if (state.pattern.cutCm >= state.pattern.moduleCm * 0.45) {
+            state.pattern.cutCm = regularCut(state.pattern.moduleCm);
+          }
+          refreshUi();
+          render();
+        });
+
+        els.cutInput.addEventListener("input", () => {
+          state.pattern.cutCm = Number(els.cutInput.value) || 7;
+          refreshUi();
+          render();
+        });
+
+        els.borderWidthInput.addEventListener("input", () => {
+          state.pattern.borderWidthCm = Number(els.borderWidthInput.value) || 0;
+          refreshUi();
+          render();
+        });
+
+        const bindOffset = (axis) => {
+          const range = axis === "x" ? els.offsetXRange : els.offsetYRange;
+          const input = axis === "x" ? els.offsetXInput : els.offsetYInput;
+          const property = axis === "x" ? "offsetX" : "offsetY";
+
+          const apply = (value) => {
+            state.pattern[property] = clamp(Number(value) || 0, -500, 500);
+            syncOffsetInputs();
+            scheduleStateSave();
+            render();
+          };
+
+          range.addEventListener("input", () => apply(range.value));
+          input.addEventListener("input", () => apply(input.value));
+        };
+
+        bindOffset("x");
+        bindOffset("y");
+
+        els.pointXInput.addEventListener("input", applySelectedPointInputs);
+        els.pointYInput.addEventListener("input", applySelectedPointInputs);
+        els.insertPointBtn.addEventListener("click", insertMidpointAfterSelected);
+        els.deletePointBtn.addEventListener("click", removeSelectedPoint);
+        els.exportPngBtn.addEventListener("click", exportPlanAsPng);
+        els.exportJsonBtn.addEventListener("click", exportPlanAsJson);
+        els.importJsonBtn.addEventListener("click", () => {
+          els.importJsonInput.click();
+        });
+        els.importJsonInput.addEventListener("change", async (event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (!file) {
+            return;
+          }
+
+          try {
+            await importProjectFromFile(file);
+          } catch (error) {
+            console.error("Не удалось импортировать проект:", error);
+            window.alert("Не удалось загрузить проект. Проверьте, что выбран JSON, экспортированный из этого визуализатора.");
+          }
+        });
+
+        els.pointList.addEventListener("click", (event) => {
+          const button = event.target.closest("[data-point-index]");
+          if (!button) {
+            return;
+          }
+          const index = Number(button.dataset.pointIndex);
+          if (!Number.isNaN(index)) {
+            selectPoint(index);
+          }
+        });
+
+        window.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" && !state.closed) {
+            closeContour();
+            return;
+          }
+          if ((event.key === "Delete" || event.key === "Backspace") && document.activeElement !== els.pointXInput && document.activeElement !== els.pointYInput) {
+            removeSelectedPoint();
+          }
+        });
+      }
+
+      function init() {
+        state.pattern.cutCm = regularCut(state.pattern.moduleCm);
+        const restored = restoreStateFromStorage();
+        bindEvents();
+        if (!restored) {
+          fitView();
+        }
+        refreshUi();
+        render();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
